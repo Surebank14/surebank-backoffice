@@ -295,6 +295,7 @@ const EcommerceOrderDetail = () => {
               <tr key={index}>
                 <td className="px-4 py-3 text-sm">
                   <div className="font-medium text-gray-800">{item.productName}</div>
+                  {item.requiresReplacement && <span className="text-xs font-bold text-red-700">Out of Market</span>}
                   {(item.variationName || getSelectedOptionsText(item)) && (
                     <div className="mt-1 text-xs text-gray-500">
                       {item.variationName && <span>{item.variationName}</span>}
@@ -319,7 +320,7 @@ const EcommerceOrderDetail = () => {
                 </td>
                 {canUpdateOrderStatus && (
                   <td className="px-4 py-3 text-sm">
-                    {!["delivered", "completed"].includes(item.fulfillmentStatus || "pending") ? (
+                    {!item.requiresReplacement && !["delivered", "completed"].includes(item.fulfillmentStatus || "pending") ? (
                       <button
                         type="button"
                         onClick={() => handleItemFulfillment(item._id, "delivered")}

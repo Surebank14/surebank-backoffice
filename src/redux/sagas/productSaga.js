@@ -179,8 +179,8 @@ function* deleteProductSaga(action) {
         Authorization: `Bearer ${token}`,
       },
     };
-    yield call(axios.delete, `${url}/api/products/${productId}`, config);
-    yield put(deleteProductSuccess(productId));
+    const { data } = yield call(axios.delete, `${url}/api/products/${productId}`, config);
+    yield put(deleteProductSuccess({ productId, message: data?.message }));
   } catch (error) {
     if (error.response && error.response.status === 401) {
       localStorage.removeItem('authToken');

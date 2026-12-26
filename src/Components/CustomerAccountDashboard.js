@@ -289,12 +289,13 @@ if(selectedAccount){
   }, [showError, dispatch]);
 
   useEffect(() => {
-    if ((!showCreateSBAccountModal && !showSBProductReplaceModal) || ecommerceProducts.length > 0) {
+    if (!showCreateSBAccountModal && !showSBProductReplaceModal) {
       return;
     }
 
     let isMounted = true;
     const fetchEcommerceProducts = async () => {
+      setEcommerceProducts([]);
       setProductsLoading(true);
       setProductsError("");
 
@@ -304,7 +305,7 @@ if(selectedAccount){
           headers: { Authorization: `Bearer ${token}` },
         });
         if (isMounted) {
-          setEcommerceProducts(Array.isArray(response.data) ? response.data : []);
+          setEcommerceProducts(Array.isArray(response.data) ? response.data.filter(product => product.isActive !== false) : []);
         }
       } catch (error) {
         if (isMounted) {
@@ -322,7 +323,7 @@ if(selectedAccount){
     return () => {
       isMounted = false;
     };
-  }, [showCreateSBAccountModal, showSBProductReplaceModal, ecommerceProducts.length]);
+  }, [showCreateSBAccountModal, showSBProductReplaceModal]);
 
 
   // useEffect(() => {
@@ -1285,11 +1286,13 @@ if(selectedAccount){
     const replacementSubtotal = replacementUnitPrice * replacementQuantity;
     const replacePaidAmount = Number(replaceSBContext?.item?.paidAmount || 0);
     const currentSBWalletBalance = Number(deposit?.sbWalletAccount?.availableBalance || 0);
-    const walletAfterOldPaymentReversal = currentSBWalletBalance + replacePaidAmount;
-    const replacementWillBePaid = replacementSubtotal > 0 && walletAfterOldPaymentReversal >= replacementSubtotal;
-    const projectedWalletBalance = replacementWillBePaid
-      ? walletAfterOldPaymentReversal - replacementSubtotal
-      : walletAfterOldPaymentReversal;
+    const projectedWalletBalance = currentSBWalletBalance + replacePaidAmount;
+    const replacementRemainingBalance = (replaceSBContext?.account?.items || []).reduce(
+      (balance, item, index) => balance + (index === replaceSBContext.index
+        ? replacementSubtotal
+        : Math.max(0, Number(item.subtotal || 0) - Number(item.paidAmount || 0))),
+      0
+    );
     const replacementReadyForSummary = Boolean(
       selectedReplacementProduct && (activeReplacementVariations.length === 0 || replacementVariationId)
     );
@@ -1482,10 +1485,20 @@ if(selectedAccount){
                     <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold capitalize md:px-2 md:py-1 md:text-xs ${getSBItemStatusClass(item)}`}>
                       {getSBItemDisplayStatus(item)}
                     </span>
+                    {item.requiresReplacement && (
+                      <span className="mt-1 block text-xs font-bold text-red-700">Out of Market</span>
+                    )}
                   </td>
                   <td className="border-t border-gray-200 p-1 md:p-2">
                     {delivered ? (
                       <span className="text-[10px] text-gray-400 md:text-xs">No action</span>
+                    ) : item.requiresReplacement ? (
+                      canChangeSBProduct ? (
+                        <button type="button" onClick={() => handleOpenSBProductReplaceModal(item, index, account)}
+                          className="rounded bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white">
+                          Change Product
+                        </button>
+                      ) : <span className="text-xs text-red-700">Replacement required</span>
                     ) : canRequestCustomerProduct && (!isAdmin || !requested) ? (
                       <div className="flex min-w-[120px] flex-col gap-1 md:min-w-[150px] md:gap-1.5">
                         {isAdmin && (
@@ -3512,9 +3525,11 @@ if(selectedAccount){
                     )}
                     <div className="mt-1 flex justify-between gap-3">
                       <span className="text-gray-600">New item payment</span>
-                      <b className={replacementWillBePaid ? "text-green-700" : "text-gray-700"}>
-                        {replacementWillBePaid ? formatCurrency(replacementSubtotal) : "Waiting for payment"}
-                      </b>
+                      <b className="font-bold text-gray-700">Unpaid</b>
+                    </div>
+                    <div className="mt-1 flex justify-between gap-3">
+                      <span className="text-gray-600">Remaining balance</span>
+                      <b>{formatCurrency(replacementRemainingBalance)}</b>
                     </div>
                     <div className="mt-1 flex justify-between gap-3">
                       <span className="text-gray-600">Wallet after change</span>

@@ -181,6 +181,9 @@ const EcommerceOrders = () => {
               <tr key={order._id} className="hover:bg-gray-50 dark:hover:bg-slate-800">
                 <td className="px-4 py-3 text-sm font-medium dark:text-slate-100">
                   {order.orderNumber}
+                  {order.items?.some(item => item.requiresReplacement) && (
+                    <span className="block text-xs font-semibold text-red-700">Out of Market</span>
+                  )}
                 </td>
                 <td className="px-4 py-3 text-sm dark:text-slate-100">
                   <div>{order.customerPhone}</div>
@@ -222,6 +225,8 @@ const EcommerceOrders = () => {
                       <option value={order.status}>{order.status}</option>
                       {getStatusOptions()
                         .filter((option) => option.value !== order.status)
+                        .filter(option => !["shipped", "delivered", "completed"].includes(option.value) ||
+                          !order.items?.some(item => item.requiresReplacement))
                         .map((option) => (
                           <option key={option.value} value={option.value}>{option.label}</option>
                         ))}

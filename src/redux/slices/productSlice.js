@@ -2,6 +2,7 @@ import { createSlice } from '@reduxjs/toolkit';
 
 const initialState = {
   products: [],
+  deletion: null,
   product: null,
   productDemand: {},
   productDemandDetail: null,
@@ -111,17 +112,18 @@ const productSlice = createSlice({
       state.success = false;
     },
     deleteProductRequest: (state) => {
-      state.loading = true;
+      state.deletion = { status: 'pending' };
       state.error = null;
     },
     deleteProductSuccess: (state, action) => {
-      state.products = state.products.filter(p => p._id !== action.payload);
-      state.loading = false;
-      state.message = 'Product deleted successfully';
+      const { productId, message } = action.payload;
+      const product = state.products.find(p => p._id === productId);
+      if (product) product.isActive = false;
+      state.message = message || 'Product marked out of market';
+      state.deletion = { status: 'success', message: state.message };
     },
     deleteProductFailure: (state, action) => {
-      state.error = action.payload;
-      state.loading = false;
+      state.deletion = { status: 'error', message: action.payload || 'Unable to deactivate the product.' };
     },
     fetchProductDemandRequest: (state) => {
       state.productDemandLoading = true;

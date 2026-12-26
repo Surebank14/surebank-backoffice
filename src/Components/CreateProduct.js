@@ -1,3 +1,4 @@
+import { confirmDeactivation } from "../utils/confirmDeactivation";
 import React, { useState, useEffect } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate, useParams } from "react-router-dom";
@@ -193,7 +194,7 @@ const CreateProduct = () => {
     setVariations((prev) => prev.filter((_, variationIndex) => variationIndex !== index));
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!canManageEcommerce) return;
     setFormError("");
@@ -274,6 +275,14 @@ const CreateProduct = () => {
     });
 
     if (isEditMode) {
+      if (product?.isActive !== false && !formData.isActive) {
+        try {
+          if (!await confirmDeactivation(product)) return;
+        } catch (error) {
+          setFormError("Could not check affected customers. Please try again.");
+          return;
+        }
+      }
       dispatch(updateProductRequest({ productId: id, formData: data, navigate }));
     } else {
       dispatch(createProductRequest({ formData: data, navigate }));
@@ -634,12 +643,12 @@ const CreateProduct = () => {
               <div>
                 <p className="text-sm font-medium text-gray-700">Product Status</p>
                 <p className="text-xs text-gray-500">
-                  Inactive products will not show on the ecommerce storefront.
+                  Out of Market products cannot be selected, requested or delivered.
                 </p>
               </div>
               <label className="flex items-center gap-3 cursor-pointer">
                 <span className={`text-sm font-semibold ${formData.isActive ? "text-green-600" : "text-gray-500"}`}>
-                  {formData.isActive ? "Active" : "Inactive"}
+                  {formData.isActive ? "Active" : "Out of Market"}
                 </span>
                 <input
                   type="checkbox"

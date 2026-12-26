@@ -1,9 +1,10 @@
-import React, { useEffect, useState } from "react";
+import DeleteProductDialog from "./DeleteProductDialog";
+import React, { useEffect, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { Link } from "react-router-dom";
 import {
   fetchProductsRequest,
-  deleteProductRequest,
+  updateProductRequest,
   fetchProductDemandRequest,
   fetchProductSalesRequest,
   fetchProductDemandDetailRequest,
@@ -136,11 +137,26 @@ const Products = () => {
     }
   }, [dispatch, isAdmin, canViewStockTransfers]);
 
-  const handleDelete = (productId) => {
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [reactivationProduct, setReactivationProduct] = useState(null);
+  const reactivationDialog = useRef(null);
+
+  const confirmReactivation = () => {
+    if (!canManageEcommerce || !reactivationProduct) return;
+    reactivationDialog.current.close();
+    const formData = new FormData();
+    formData.append("isActive", "true");
+    dispatch(updateProductRequest({ productId: reactivationProduct._id, formData }));
+  };
+
+  const handleAvailability = (product) => {
     if (!canManageEcommerce) return;
-    if (window.confirm("Are you sure you want to delete this product?")) {
-      dispatch(deleteProductRequest({ productId }));
+    if (product.isActive === false) {
+      setReactivationProduct(product);
+      reactivationDialog.current.showModal();
+      return;
     }
+    setDeleteTarget(product);
   };
 
   const getCategoryName = (categoryId) => {
@@ -544,7 +560,7 @@ const Products = () => {
                         : "bg-red-100 text-red-800"
                     }`}
                   >
-                    {product.isActive !== false ? "Active" : "Inactive"}
+                    {product.isActive !== false ? "Active" : "Out of Market"}
                   </span>
                 </td>
                 {(canManageEcommerce || isManager) && (
@@ -596,10 +612,10 @@ const Products = () => {
                           </Link>
                           <button
                             type="button"
-                            onClick={() => handleDelete(product._id)}
+                            onClick={() => handleAvailability(product)}
                             className="rounded border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-700 hover:bg-red-100"
                           >
-                            Delete
+                            {product.isActive === false ? "Reactivate" : "Delete"}
                           </button>
                         </>
                       )}
@@ -618,6 +634,32 @@ const Products = () => {
         </div>
       )}
 
+      <dialog
+        ref={reactivationDialog}
+        aria-labelledby="reactivate-title"
+        aria-describedby="reactivate-description"
+        onClose={() => setReactivationProduct(null)}
+        className="m-auto w-11/12 max-w-md rounded-xl bg-white p-6 shadow-xl backdrop:bg-black/50"
+      >
+        <h2 id="reactivate-title" className="text-lg font-bold text-gray-900">Reactivate product?</h2>
+        <p id="reactivate-description" className="mt-2 break-words text-sm text-gray-600">
+          <strong>{reactivationProduct?.name}</strong> will be available again for selection, requests and delivery.
+        </p>
+        <div className="mt-6 flex justify-end gap-3">
+          <button type="button" onClick={() => reactivationDialog.current.close()}
+            className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
+            Cancel
+          </button>
+          <button type="button" onClick={confirmReactivation}
+            className="rounded-lg bg-green-700 px-4 py-2 text-sm font-semibold text-white hover:bg-green-800">
+            Reactivate
+          </button>
+        </div>
+      </dialog>
+
+      {deleteTarget && (
+        <DeleteProductDialog product={deleteTarget} onClose={() => setDeleteTarget(null)} />
+      )}
       {error && <p role="alert" className="mb-3 text-sm text-red-700">{error}</p>}
 
       {isAdmin && selectedBranchStockProduct && (
