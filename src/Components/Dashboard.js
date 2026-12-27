@@ -45,6 +45,7 @@ import Select2 from "./Select2";
 import EcommerceDepositDetailsModal from "./EcommerceDepositDetailsModal";
 import BonusExpenseDetailsModal from "./BonusExpenseDetailsModal";
 import NonPayingCustomersModal from "./NonPayingCustomersModal";
+import SBWalletBalanceCard from "./SBWalletBalanceCard";
 import DashboardDateRangeFields from "./DashboardDateRangeFields";
 import BackofficeProductDeliveryCards from "./BackofficeProductDeliveryCards";
 import { url } from "../redux/sagas/url";
@@ -63,6 +64,7 @@ const getSBPackageInsufficientCount = (value) => (
 
 
 const Dashboard = () => {
+    const staffRole = useSelector(state => state.login.staff?.role) || localStorage.getItem("staffRole");
     const dispatch = useDispatch();
     const { branches } = useSelector((state) => state.branch);
       // Exclude "Head office"
@@ -520,7 +522,7 @@ const Dashboard = () => {
     <form className="flex flex-col gap-1 mt-1">
       <Select2
         label="Branch"
-        options={branchOptions}
+        options={[{ value: "", label: "All branches" }, ...branchOptions]}
         value={branchId21}
         onChange={(selectedId) => setBranchId21(selectedId)}
       />
@@ -528,6 +530,7 @@ const Dashboard = () => {
    
     </form>
   </div>
+  {staffRole === "Admin" && <SBWalletBalanceCard branchOptions={branchOptions} />}
   <div className="relative p-1.5 sm:p-3 rounded-lg shadow-md ring-1 ring-white/70 bg-rose-200">
     <button
       type="button"
