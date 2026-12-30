@@ -170,18 +170,22 @@ const EcommerceOrderDetail = () => {
   const statementTransactions = Array.isArray(customerStatement.transactions)
     ? customerStatement.transactions
     : installmentPayments;
-  const totalPaid = Number(
-    customerStatement.paidTotal ??
-      customerStatement.walletBalance ??
-      order.installmentPlan?.walletBalance ??
-      order.installmentPlan?.totalPaid ??
-      0
-  );
-  const remainingBalance = Number(
-    customerStatement.remainingBalance ??
-      order.installmentPlan?.remainingBalance ??
-      Math.max(0, activeItemsSubtotal - totalPaid)
-  );
+  const walletBalance = customerStatement.walletBalance ?? sbAccount?.availableBalance ??
+    order.installmentPlan?.walletBalance;
+  const unpaidKobo = orderItems.reduce((total, item) => {
+    if (isDeliveredItem(item)) return total;
+    const subtotal = Math.round(getItemAmount(item) * 100);
+    const paid = Math.max(0, Math.round(Number(item.paidAmount || 0) * 100));
+    return total + Math.max(0, subtotal - paid);
+  }, 0);
+  // Show the additional deposit needed. This does not apply wallet funds to the order.
+  const remainingBalance = orderItems.length === 0
+    ? customerStatement.remainingBalance ?? order.installmentPlan?.remainingBalance
+    : walletBalance == null ? null : Math.max(0, unpaidKobo - Math.round(walletBalance * 100)) / 100;
+  const displayBalance = value => value == null ? "Unavailable" : `₦${Number(value).toLocaleString()}`;
+  const creditNote = order.accountMode === "multi_item"
+    ? "A deposit increases the customer's SB wallet balance. Products stay unpaid until payment is made."
+    : "This credits the customer's wallet and applies the deposit to the order's SB account.";
 
   return (
     <div className="p-4 max-w-4xl mx-auto">
@@ -387,7 +391,7 @@ const EcommerceOrderDetail = () => {
             <div className="bg-white rounded-lg p-3 shadow-sm">
               <span className="text-gray-600 text-xs">Wallet Balance</span>
               <p className="font-bold text-2xl text-green-600">
-                ₦{sbAccount?.availableBalance?.toLocaleString() || "0"}
+                {displayBalance(walletBalance)}
               </p>
             </div>
             <div className="bg-white rounded-lg p-3 shadow-sm">
@@ -401,7 +405,7 @@ const EcommerceOrderDetail = () => {
             </div>
           </div>
           <div className="mt-3 p-3 bg-blue-50 rounded-lg text-xs text-blue-700">
-            <strong>How it works:</strong> Credit this account to add funds to the customer's wallet. The system immediately debits the wallet and credits this order's SB Account, reducing the remaining balance.
+            {creditNote}
           </div>
         </div>
       )}
@@ -412,11 +416,18 @@ const EcommerceOrderDetail = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4 text-sm">
             <div>
               <span className="text-gray-600">Wallet Balance:</span>
-              <p className="font-medium text-green-600">₦{totalPaid.toLocaleString()}</p>
+              <p className="font-medium text-green-600">{displayBalance(walletBalance)}</p>
             </div>
             <div>
               <span className="text-gray-600">Remaining Balance:</span>
-              <p className="font-medium text-red-600">₦{remainingBalance.toLocaleString()}</p>
+              <p className="font-medium text-red-600">{displayBalance(remainingBalance)}</p>
+              {orderItems.length > 0 && remainingBalance != null && (
+                <p className="mt-1 text-xs text-gray-500">
+                  {remainingBalance === 0 && unpaidKobo > 0
+                    ? "The wallet covers the outstanding amount. Unpaid items still require payment."
+                    : "Additional deposit needed after accounting for available wallet funds."}
+                </p>
+              )}
             </div>
           </div>
 
@@ -573,7 +584,7 @@ const EcommerceOrderDetail = () => {
               </div>
               <div className="flex justify-between items-center">
                 <span className="text-sm text-gray-600">Current Balance:</span>
-                <span className="font-bold text-green-600">₦{sbAccount?.availableBalance?.toLocaleString() || "0"}</span>
+                <span className="font-bold text-green-600">{displayBalance(walletBalance)}</span>
               </div>
             </div>
 
@@ -590,7 +601,7 @@ const EcommerceOrderDetail = () => {
             </div>
 
             <div className="mb-4 p-3 bg-blue-50 rounded-lg text-xs text-blue-700">
-              <strong>Note:</strong> This will credit the customer's wallet, then immediately debit the wallet and credit this order's SB Account.
+              {creditNote}
             </div>
 
             <div className="flex gap-2">
